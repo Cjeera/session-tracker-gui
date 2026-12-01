@@ -75,7 +75,11 @@ pub struct GlobalTimeRangeStats
 /// Opens and returns a sqlite connection.
 pub fn open_connection() -> Result<Connection, rusqlite::Error>
 {
-    let conn = Connection::open("sessions.db")?;
+    let db_path = std::env::current_exe()
+        .expect("Failed to locate executable")
+        .with_file_name("sessions.db");
+
+    let conn = Connection::open(db_path)?;
 
     // Enables foreign keys.
     conn.execute_batch("PRAGMA foreign_keys=ON;")?;
@@ -534,7 +538,7 @@ pub fn insert_data(conn: &Connection, session_data: SessionRust) -> Result<(), A
 
 pub fn edit_session_notes(session_id: i64, updated_notes: &str) -> Result<(), AppError>
 {
-    let conn = Connection::open("sessions.db")?;
+    let conn = open_connection()?;
     let mut query = conn.prepare(
         "
         UPDATE sessions
@@ -549,7 +553,7 @@ pub fn edit_session_notes(session_id: i64, updated_notes: &str) -> Result<(), Ap
 
 pub fn insert_cover_art(game_id: i64, cover_url: &str, is_auto_fetch: bool) -> Result<(), AppError>
 {
-    let conn = Connection::open("sessions.db")?;
+    let conn = open_connection()?;
 
     let mut query = if is_auto_fetch
     {
