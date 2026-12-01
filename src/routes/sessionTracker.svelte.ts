@@ -106,7 +106,7 @@ class SessionTracker {
                 this.hours = Math.floor(totalSeconds / 3600);
                 this.minutes = Math.floor(totalSeconds / 60) % 60;
                 this.seconds = totalSeconds % 60;
-                this.stopwatchDisplay = "Elapsed Time:\n" +
+                this.stopwatchDisplay = "Elapsed Time:" +
                     String(this.hours).padStart(2, "0") + ":" +
                     String(this.minutes).padStart(2, "0") + ":" +
                     String(this.seconds).padStart(2, "0");
