@@ -7,9 +7,10 @@ use crate::api_requests::{get_cover_art, GameCover};
 use crate::session_tracker::{track_session, end_session, process_search, Process, auto_search};
 use crate::database_operations::{get_games, get_stats, get_sessions, get_game_by_id, edit_session_notes, insert_cover_art, update_status, get_game_weekly_playtime, get_game_monthly_playtime, get_game_yearly_playtime, get_global_weekly_playtime, get_global_monthly_playtime, get_global_yearly_playtime, get_process_names, insert_process, Session, SessionRust, Game, GameStats, GameTimeRangeStats, GlobalTimeRangeStats};
 use crate::error::AppError;
-use tauri::Emitter;
+use tauri::menu::Menu;
+use tauri::{Emitter};
 use tauri::tray::TrayIconEvent;
-use tauri::{AppHandle, Builder, Manager, tray::{TrayIconBuilder}, menu::{Menu, MenuItem}};
+use tauri::{AppHandle, Builder, Manager, tray::{TrayIconBuilder}, menu::{MenuItem, MenuBuilder}};
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
 use tauri::WindowEvent;
 use tauri_plugin_dialog::{
@@ -47,6 +48,7 @@ pub struct TrayState
     pause: MenuItem<tauri::Wry>,
     resume: MenuItem<tauri::Wry>,
     stop: MenuItem<tauri::Wry>,
+    menu: Menu<tauri::Wry>,
 }
 
 #[tauri::command]
@@ -176,6 +178,13 @@ async fn search_processes(game_input: String) -> Result<Vec<Process>, AppError>
 #[tauri::command]
 async fn start_tracker(game_input: String, pid: u32, app: AppHandle) -> Result<(), AppError>
 {
+    let tray = app.state::<TrayState>();
+
+    let game = MenuItem::with_id(&app, "game", format!("Tracking {game_input}"), true, None::<&str>)?;
+    let stopwatch = MenuItem::with_id(&app, "stopwatch", format!("00:00:00"), true, None::<&str>)?;
+
+    tray.menu.prepend_items(&[&game, &stopwatch])?;
+
     track_session(game_input, pid, app.clone())?;
     if let Err(error) = refresh_tray_menu(&app) {
         eprintln!("Failed to refresh tray: {error}");
@@ -223,13 +232,17 @@ fn toggle_end(app: AppHandle) -> Result<(), AppError>
         *status = TrackerStatus::Stopping;
     }
     refresh_tray_menu(&app)?;
-    // The tracking thread emits session-ended when it has finalised the data.
     Ok(())
 }
 
 #[tauri::command]
 fn end_tracker(app: AppHandle, session_notes: &str, session_data: SessionRust, insert_process: bool) -> Result<(), AppError>
 {
+    let tray = app.state::<TrayState>();
+
+    tray.menu.remove(&tray.menu.get("stopwatch").unwrap())?;
+    tray.menu.remove(&tray.menu.get("game").unwrap())?;
+
     end_session(app, session_notes, session_data, insert_process)
 }
 
@@ -303,6 +316,21 @@ pub fn refresh_tray_menu(app: &AppHandle) -> tauri::Result<()>
     tray.pause.set_enabled(status == TrackerStatus::Running)?;
     tray.resume.set_enabled(status == TrackerStatus::Paused)?;
     tray.stop.set_enabled(matches!(status, TrackerStatus::Running | TrackerStatus::Paused))?;
+
+    Ok(())
+}
+
+pub fn refresh_tray_stopwach(app: &AppHandle, elapsed_ms: u128) -> tauri::Result<()>
+{
+    let tray = app.state::<TrayState>();
+
+    let total_seconds = elapsed_ms / 1000;
+    let hours = total_seconds / 3600;
+    let minutes = (total_seconds / 60) % 60;
+    let seconds = total_seconds % 60;
+
+    tray.menu.get("stopwatch").unwrap().as_menuitem().unwrap().set_text(format!("{hours:02}:{minutes:02}:{seconds:02}"))?;
+
     Ok(())
 }
 
@@ -379,6 +407,7 @@ pub fn run() -> Result<(), AppError> {
                 refresh_auto_search: Arc::new(AtomicBool::new(true)),
                 enabled: AtomicBool::new(false),
             });
+
             let _ = app.autolaunch().enable();
             let close_i = MenuItem::with_id(app, "close", "Close", true, None::<&str>)?;
             let exit_i = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)?;
@@ -386,15 +415,20 @@ pub fn run() -> Result<(), AppError> {
             let pause = MenuItem::with_id(app, "pause", "Pause Tracker", false, None::<&str>)?;
             let resume = MenuItem::with_id(app, "resume", "Resume Tracker", false, None::<&str>)?;
             let stop = MenuItem::with_id(app, "stop", "Stop Tracker", false, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&pause, &resume, &stop, &open_i, &close_i, &exit_i])?;
-            app.manage(TrayState { pause, resume, stop });
+
+            let menu = MenuBuilder::new(app)
+                .separator()
+                .items(&[&pause, &resume, &stop, &open_i, &close_i, &exit_i])
+                .build()?;
+
+            app.manage(TrayState { pause, resume, stop, menu: menu.clone() });
 
             let _tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .show_menu_on_left_click(true)
                 .icon(app.default_window_icon().unwrap().clone())
                 .on_tray_icon_event(|tray, event| match event {
-                    TrayIconEvent::DoubleClick { id, position, rect, button 
+                    TrayIconEvent::DoubleClick { id: _, position: _, rect: _, button: _ 
                 } => {
                     let window = tray.app_handle();
                     let _ = show_main_window(window);
@@ -460,7 +494,7 @@ pub fn run() -> Result<(), AppError> {
                     }
                 })
                 .build(app)?;
-
+            
             let background = std::env::args()
                 .any(|arg| arg == "--background");
 
