@@ -159,7 +159,7 @@ pub fn track_session(game_input: String, pid: u32, app: AppHandle) -> Result<(),
 }
 
 /// Save the completed session before allowing automatic detection again.
-pub fn end_session(app: AppHandle, session_notes: &str, mut session_data: SessionRust) -> Result<(), AppError>
+pub fn end_session(app: AppHandle, session_notes: &str, mut session_data: SessionRust, insert_process: bool) -> Result<(), AppError>
 {
     let session = app.state::<SessionState>();
     let mut status = session.status.lock().unwrap();
@@ -168,7 +168,7 @@ pub fn end_session(app: AppHandle, session_notes: &str, mut session_data: Sessio
     }
     session_data.notes = if session_notes.is_empty() { None } else { Some(session_notes.to_string()) };
     let conn = open_connection()?;
-    insert_data(&conn, session_data)?;
+    insert_data(&conn, session_data, insert_process)?;
     trigger_refresh(&app);
     *status = TrackerStatus::Idle;
     Ok(())

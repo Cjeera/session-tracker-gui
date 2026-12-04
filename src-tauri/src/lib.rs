@@ -228,9 +228,9 @@ fn toggle_end(app: AppHandle) -> Result<(), AppError>
 }
 
 #[tauri::command]
-fn end_tracker(app: AppHandle, session_notes: &str, session_data: SessionRust) -> Result<(), AppError>
+fn end_tracker(app: AppHandle, session_notes: &str, session_data: SessionRust, insert_process: bool) -> Result<(), AppError>
 {
-    end_session(app, session_notes, session_data)
+    end_session(app, session_notes, session_data, insert_process)
 }
 
 #[tauri::command]

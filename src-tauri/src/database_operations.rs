@@ -465,7 +465,7 @@ pub fn create_tables(conn: &Connection) -> Result<(), AppError>
     Ok(())
 }
 
-pub fn insert_data(conn: &Connection, session_data: SessionRust) -> Result<(), AppError>
+pub fn insert_data(conn: &Connection, session_data: SessionRust, insert_process: bool) -> Result<(), AppError>
 {
     if session_data.game.trim().is_empty()
     {
@@ -490,18 +490,22 @@ pub fn insert_data(conn: &Connection, session_data: SessionRust) -> Result<(), A
 
     // Inserts the game if it doesn't exist.
     // Populates the process name if one hasn't been assigned.
-    tx.execute(
-        "INSERT INTO games (title, process_name)
-         VALUES (?1, NULLIF(?2, ''))
-         ON CONFLICT(title) DO UPDATE
-         SET process_name = excluded.process_name
-         WHERE games.process_name IS NULL
-            OR games.process_name = '';",
-        params![
-            &session_data.game,
-            &session_data.process_name
-        ]
-    )?;
+
+    if insert_process 
+    {
+        tx.execute(
+            "INSERT INTO games (title, process_name)
+            VALUES (?1, NULLIF(?2, ''))
+            ON CONFLICT(title) DO UPDATE
+            SET process_name = excluded.process_name
+            WHERE games.process_name IS NULL
+                OR games.process_name = '';",
+            params![
+                &session_data.game,
+                &session_data.process_name
+            ]
+        )?;
+    }
 
     // Gets the game ID after inserting the game.
     let game_id: i64 = tx.query_row(
@@ -630,8 +634,8 @@ mod tests
         };
         
         // Both session data structs are inserted to database.
-        let result_one = insert_data(&conn, good_session_full);
-        let result_two = insert_data(&conn, good_session_minimal);
+        let result_one = insert_data(&conn, good_session_full, false);
+        let result_two = insert_data(&conn, good_session_minimal, false);
         
         // Checks that both were successfull
         assert!(result_one.is_ok());
@@ -655,7 +659,7 @@ mod tests
         };
 
         // Struct data is inserted into database, error expected.
-        let result_one = insert_data(&conn, edge_case_empty_title);
+        let result_one = insert_data(&conn, edge_case_empty_title, false);
 
         // Checks if error returned.
         assert!(result_one.is_err());
@@ -676,7 +680,7 @@ mod tests
             process_name: String::from("")
         };
 
-        let result_one = insert_data(&conn, bad_session_negative_time);
+        let result_one = insert_data(&conn, bad_session_negative_time, false);
 
         assert!(result_one.is_err());
     }
@@ -696,7 +700,7 @@ mod tests
             process_name: String::from("")
         };
 
-        let result_one = insert_data(&conn, edge_case_zero_duration);
+        let result_one = insert_data(&conn, edge_case_zero_duration, false);
 
         assert!(result_one.is_ok());
     }
@@ -716,7 +720,7 @@ mod tests
             process_name: String::from("")
         };
 
-        let result_one = insert_data(&conn, edge_case_huge_string);
+        let result_one = insert_data(&conn, edge_case_huge_string, false);
 
         assert!(result_one.is_ok());
     }

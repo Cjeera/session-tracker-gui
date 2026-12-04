@@ -46,6 +46,7 @@ class SessionTracker {
     sessionData = $state<Partial<SessionPayload>>({});
     pid = $state(0);
     StopwatchPayload = $state({ elapsedMs: 0 });
+    insertProcess = $state(true);
 
     private clearListeners = () => {
         this.unlistenStopwatch?.();
@@ -194,7 +195,7 @@ class SessionTracker {
             // Do not mutate the original session on a failed save.
             const data = { ...this.sessionData };
             if (this.newGameInput.trim().length > 0) data.game = this.newGameInput.trim();
-            await invoke("end_tracker", { sessionNotes: this.sessionNotes, sessionData: data });
+            await invoke("end_tracker", { sessionNotes: this.sessionNotes, sessionData: data, insertProcess: this.insertProcess });
             this.clearListeners();
             this.successMsg = "Session data saved to database!";
             this.sessionData = {};
