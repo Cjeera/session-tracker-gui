@@ -239,12 +239,6 @@ fn toggle_end(app: AppHandle) -> Result<(), AppError>
 #[tauri::command]
 fn end_tracker(app: AppHandle, session_notes: &str, session_data: SessionRust, insert_process: bool) -> Result<(), AppError>
 {
-    let tray = app.state::<TrayState>();
-
-    tray.menu.remove_at(2)?;
-    tray.menu.remove(&tray.menu.get("stopwatch").unwrap())?;
-    tray.menu.remove(&tray.menu.get("game").unwrap())?;
-
     end_session(app, session_notes, session_data, insert_process)
 }
 

@@ -170,11 +170,28 @@ pub fn end_session(app: AppHandle, session_notes: &str, mut session_data: Sessio
     if *status != TrackerStatus::AwaitingSubmission {
         return Err(AppError::Message("No completed session is awaiting submission".into()));
     }
+
     session_data.notes = if session_notes.is_empty() { None } else { Some(session_notes.to_string()) };
+
     let conn = open_connection()?;
     insert_data(&conn, session_data, insert_process)?;
+        
+    let tray = app.state::<TrayState>();
+    if let Err(e) = tray.menu.remove_at(2) {
+        eprintln!("Failed to remove tray separator: {e}");
+    }
+
+    for id in ["stopwatch", "game"] {
+        if let Some(item) = tray.menu.get(id) {
+            if let Err(e) = tray.menu.remove(&item) {
+                eprintln!("Failed to remove tray item {id}: {e}");
+            }
+        }
+    }
+
     trigger_refresh(&app);
     *status = TrackerStatus::Idle;
+
     Ok(())
 }
 

@@ -506,6 +506,15 @@ pub fn insert_data(conn: &Connection, session_data: SessionRust, insert_process:
             ]
         )?;
     }
+    else
+    {
+        tx.execute(
+            "INSERT INTO games (title)
+            VALUES (?1)
+            ON CONFLICT(title) DO NOTHING;",
+            params![&session_data.game]
+        )?;
+    }
 
     // Gets the game ID after inserting the game.
     let game_id: i64 = tx.query_row(
