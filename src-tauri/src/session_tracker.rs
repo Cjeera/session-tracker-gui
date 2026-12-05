@@ -131,9 +131,9 @@ pub fn track_session(game_input: String, pid: u32, app: AppHandle) -> Result<(),
                 break;
             }
             if status == TrackerStatus::Paused {
-                if !stopwatch.is_stopped() { let _ = stopwatch.stop(); let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("Tracking {game_input} (Paused)")); }
+                if !stopwatch.is_stopped() { let _ = stopwatch.stop(); let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("{game_input} (Paused)")); }
             } else if status == TrackerStatus::Running {
-                if stopwatch.is_stopped() { let _ = stopwatch.start(); let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("Tracking {game_input}")); }
+                if stopwatch.is_stopped() { let _ = stopwatch.start(); let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("{game_input}")); }
             }
             let _ = refresh_tray_stopwach(&app, stopwatch.elapsed().as_millis());
             stopwatch_tick(&app, &stopwatch);
@@ -147,7 +147,7 @@ pub fn track_session(game_input: String, pid: u32, app: AppHandle) -> Result<(),
         // Do not rediscover the same instance if the user manually stopped it.
         session.dismissed.lock().unwrap().insert((pid.as_u32(), process_start));
         *session.status.lock().unwrap() = TrackerStatus::AwaitingSubmission;
-        let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("Tracking {} (Ended)", game_input));
+        let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("{} (Ended)", game_input));
         if let Err(error) = refresh_tray_menu(&app) { eprintln!("{error}"); }
         let session_data = SessionRust {
             game: game_input.clone(),
