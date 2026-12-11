@@ -4,6 +4,7 @@
   import { Label } from "#lib/components/ui/label/index.js";
   import { Textarea } from "#lib/components/ui/textarea/index.js";
   import * as Table from "#lib/components/ui/table/index.js";
+  import { Switch } from "#lib/components/ui/switch/index.ts";
   import { Play, Pause, Square, X } from "@lucide/svelte";
   import { tracker } from "./sessionTracker.svelte.js";
   import { onDestroy } from 'svelte';
@@ -77,10 +78,15 @@
         <Input id="new-game-input" bind:value={tracker.newGameInput} placeholder="Enter a new title..." />
         <Button type="button" variant="outline" size="icon" aria-label="Clear new title" onclick={() => tracker.newGameInput = ""}><X /></Button>
       </div>
+
       <Label for="notes-input">Session notes (optional)</Label>
       <Textarea id="notes-input" class="min-h-24" placeholder="Enter session notes..." bind:value={tracker.sessionNotes} />
-      <Button type="submit" class="self-center">Enter</Button>
-      <p class="text-center text-sm text-muted-foreground">Click Enter to save, even if you leave the title and notes empty.</p>
+      <div class="flex gap-2 py-2">
+        <Label class="cursor-pointer" for="insert-process">Save process name</Label>
+        <Switch class="cursor-pointer" id="insert-process" bind:checked={tracker.insertProcess} />
+      </div>
+      <Button type="submit" class="self-center">Save session</Button>
+      <p class="text-center text-sm text-muted-foreground">Click Save session to save, even if you leave the title and notes empty.</p>
     </form>
   {/if}
 </main>

@@ -43,7 +43,6 @@
 
     onMount(() => {
         let disposed = false;
-        let unlistenClose = () => {};
         let unlistenAutoSearch = () => {};
 
         async function setupListeners() {

@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::{RefreshState, SessionState, TrackerStatus, refresh_tray_menu, trigger_refresh};
+use crate::{RefreshState, SessionState, TrackerStatus, TrayState, refresh_tray_menu, trigger_refresh, refresh_tray_stopwach};
 use crate::database_operations::{insert_data, open_connection, SessionRust, get_process_names};
 use chrono::{Utc};
 use serde::Serialize;
@@ -120,6 +120,7 @@ pub fn track_session(game_input: String, pid: u32, app: AppHandle) -> Result<(),
     let start = Utc::now();
     let worker_app = app.clone();
     thread::spawn(move || {
+        let tray = app.state::<TrayState>();
         let app = worker_app;
         let session = app.state::<SessionState>();
         let mut stopwatch = Sw::new_started();
@@ -130,20 +131,23 @@ pub fn track_session(game_input: String, pid: u32, app: AppHandle) -> Result<(),
                 break;
             }
             if status == TrackerStatus::Paused {
-                if !stopwatch.is_stopped() { let _ = stopwatch.stop(); }
+                if !stopwatch.is_stopped() { let _ = stopwatch.stop(); let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("{game_input} (Paused)")); }
             } else if status == TrackerStatus::Running {
-                if stopwatch.is_stopped() { let _ = stopwatch.start(); }
+                if stopwatch.is_stopped() { let _ = stopwatch.start(); let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("{game_input}")); }
             }
+            let _ = refresh_tray_stopwach(&app, stopwatch.elapsed().as_millis());
             stopwatch_tick(&app, &stopwatch);
             thread::sleep(time::Duration::from_secs(1));
         }
         let end = Utc::now();
         let _ = stopwatch.stop();
+        let _ = refresh_tray_stopwach(&app, stopwatch.elapsed().as_millis());
         stopwatch_tick(&app, &stopwatch);
         let duration_seconds = (stopwatch.elapsed().as_millis() / 1000) as i64;
         // Do not rediscover the same instance if the user manually stopped it.
         session.dismissed.lock().unwrap().insert((pid.as_u32(), process_start));
         *session.status.lock().unwrap() = TrackerStatus::AwaitingSubmission;
+        let _ = tray.menu.get("game").unwrap().as_menuitem().unwrap().set_text(format!("{} (Ended)", game_input));
         if let Err(error) = refresh_tray_menu(&app) { eprintln!("{error}"); }
         let session_data = SessionRust {
             game: game_input.clone(),
@@ -159,18 +163,35 @@ pub fn track_session(game_input: String, pid: u32, app: AppHandle) -> Result<(),
 }
 
 /// Save the completed session before allowing automatic detection again.
-pub fn end_session(app: AppHandle, session_notes: &str, mut session_data: SessionRust) -> Result<(), AppError>
+pub fn end_session(app: AppHandle, session_notes: &str, mut session_data: SessionRust, insert_process: bool) -> Result<(), AppError>
 {
     let session = app.state::<SessionState>();
     let mut status = session.status.lock().unwrap();
     if *status != TrackerStatus::AwaitingSubmission {
         return Err(AppError::Message("No completed session is awaiting submission".into()));
     }
+
     session_data.notes = if session_notes.is_empty() { None } else { Some(session_notes.to_string()) };
+
     let conn = open_connection()?;
-    insert_data(&conn, session_data)?;
+    insert_data(&conn, session_data, insert_process)?;
+        
+    let tray = app.state::<TrayState>();
+    if let Err(e) = tray.menu.remove_at(2) {
+        eprintln!("Failed to remove tray separator: {e}");
+    }
+
+    for id in ["stopwatch", "game"] {
+        if let Some(item) = tray.menu.get(id) {
+            if let Err(e) = tray.menu.remove(&item) {
+                eprintln!("Failed to remove tray item {id}: {e}");
+            }
+        }
+    }
+
     trigger_refresh(&app);
     *status = TrackerStatus::Idle;
+
     Ok(())
 }
 
