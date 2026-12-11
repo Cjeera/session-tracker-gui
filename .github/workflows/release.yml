@@ -93,7 +93,7 @@ jobs:
         with:
           tagName: app-v__VERSION__
           releaseName: 'Session Tracker GUI v__VERSION__'
-          releaseBody: 'Added an auto search feature. Games will now have their process name saved, and the tracker will start automatically if it detects a game running with a saved process name.'
+          releaseBody: 'Added app icons.'
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
